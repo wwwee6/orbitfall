@@ -51,6 +51,46 @@ try {
   process.exitCode = 1;
 }
 
+// ---- entry summary (ORBITFALL's own addition): what was handed in, at a glance ----
+// The handover above is silent on success. A run that logs what it copied and
+// how large the dossier came out is diagnosable from its output alone, so a
+// failed grade never needs a local rerun just to see the entry's shape.
+// Reporting must never fail the entry: any error here is downgraded to a
+// warning line on stderr.
+try {
+  if (process.exitCode !== 1 && existsSync(join(out, 'dossier.json'))) {
+    const gameFiles = countTree(join(out, 'game'));
+    const shots = readdirSync(join(out, 'screenshots'))
+      .filter((name) => !name.startsWith('.'))
+      .sort();
+    const dossierBytes = lstatSync(join(out, 'dossier.json')).size;
+    console.log(
+      `orbitfall: handed in ${gameFiles.count} game files (${gameFiles.bytes} bytes), ` +
+      `${shots.length} screenshots (${shots.join(', ')}), dossier.json ${dossierBytes} bytes`,
+    );
+  }
+} catch (err) {
+  console.error(`orbitfall: entry summary failed: ${err instanceof Error ? err.message : String(err)}`);
+}
+
+/** Files and total bytes under a directory; links are counted, never followed. */
+function countTree(dir: string): { count: number; bytes: number } {
+  let count = 0;
+  let bytes = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = countTree(path);
+      count += sub.count;
+      bytes += sub.bytes;
+    } else {
+      count++;
+      bytes += lstatSync(path).size;
+    }
+  }
+  return { count, bytes };
+}
+
 // ---- dossier refusals: this block is the same in every make.fun game and app kit's main.ts ----
 
 /**
